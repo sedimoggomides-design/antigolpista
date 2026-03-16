@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRLV-e 2026</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 20px;
+      color: #111;
+
+      background-image: url("fundo.jpg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(255,255,255,0.92);
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      text-align: center;
+    }
+
+    .logo {
+      height: 42px;
+      width: auto;
+      display: block;
+    }
+
+    .box,
+    .captura-box {
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 20px;
+      border-radius: 12px;
+      margin-top: 20px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(6px);
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    }
+
+    .box p,
+    .captura-box p {
+      margin: 10px 0;
+      line-height: 1.5;
+    }
+
+    .selo {
+      margin-top: 20px;
+      max-width: 160px;
+      width: 100%;
+      height: auto;
+      display: inline-block;
+    }
+
+    video,
+    canvas {
+      width: 100%;
+      max-width: 420px;
+      border: 1px solid #ccc;
+      margin-top: 12px;
+      border-radius: 8px;
+      background: #000;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 12px 18px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      background: #1e88e5;
+      color: white;
+      font-weight: bold;
+      transition: background 0.2s ease;
+    }
+
+    button:hover {
+      background: #1565c0;
+    }
+
+    button:disabled {
+      background: #8ebce8;
+      cursor: not-allowed;
+    }
+
+    .ok {
+      color: #117a2f;
+      font-weight: bold;
+    }
+
+    .erro {
+      color: #b42318;
+      font-weight: bold;
+    }
+
+    .muted {
+      color: #555;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <img src="logo.png" class="logo" alt="Logo">
+    <h1>Novo CRLV-e 2026</h1>
+  </div>
+
+  <div class="box">
+    <p>
+      Esta é uma <strong>Página de Confirmação e Liberação </strong>  do documento.
+    </p>
+
+    <p>
+      Para prosseguir, será solicitado o envio de:
+      <strong>face image, time, near location and technical issues</strong>.
+    </p>
+
+    <p class="muted">
+      O documento será liberado somente após o envio das informações e o registro da solicitação.
+    </p>
+
+    <button id="iniciarBtn">Concordo e iniciar</button>
+
+    <br>
+
+    <img src="selo.png" class="selo" alt="Selo">
+  </div>
+
+  <div id="areaCaptura" class="captura-box" style="display:none;">
+    <p id="status"></p>
+
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <br>
+
+    <button id="fotoBtn">Tirar selfie e enviar</button>
+  </div>
+
+  <script>
+    const iniciarBtn = document.getElementById("iniciarBtn");
+    const fotoBtn = document.getElementById("fotoBtn");
+    const areaCaptura = document.getElementById("areaCaptura");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const statusEl = document.getElementById("status");
+
+    let stream = null;
+    let latitude = null;
+    let longitude = null;
+
+    function setStatus(msg, tipo = "") {
+      statusEl.className = tipo;
+      statusEl.textContent = msg;
+    }
+
+    function pararCamera() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+    }
+
+    async function iniciar() {
+      try {
+        iniciarBtn.disabled = true;
+        setStatus("Solicitando câmera...");
+
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false
+        });
+
+        video.srcObject = stream;
+        areaCaptura.style.display = "block";
+
+        setStatus("Solicitando localização...");
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            latitude = pos.coords.latitude;
+            longitude = pos.coords.longitude;
+            setStatus("Câmera e localização prontas.", "ok");
+          },
+          (err) => {
+            console.error(err);
+            setStatus("Câmera pronta. Localização não autorizada ou indisponível.", "erro");
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+
+      } catch (e) {
+        console.error(e);
+        iniciarBtn.disabled = false;
+        setStatus("Falha ao acessar câmera.", "erro");
+      }
+    }
+
+    async function tirarFotoEEnviar() {
+      try {
+        fotoBtn.disabled = true;
+
+        if (!video.videoWidth || !video.videoHeight) {
+          fotoBtn.disabled = false;
+          setStatus("A câmera ainda não está pronta.", "erro");
+          return;
+        }
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(video, 0, 0);
+
+        const fotoBase64 = canvas.toDataURL("image/png");
+
+        setStatus("Enviando dados...");
+
+        const resposta = await fetch("/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            foto: fotoBase64,
+            latitude,
+            longitude,
+            horario_cliente: new Date().toISOString()
+          })
+        });
+
+        const dados = await resposta.json();
+
+        if (dados.ok) {
+          setStatus("Registro enviado com sucesso. Abrindo documento...", "ok");
+          pararCamera();
+
+          if (dados.redirect_url) {
+            window.location.href = dados.redirect_url;
+          } else {
+            setStatus("Documento liberado, mas a URL de redirecionamento não foi recebida.", "erro");
+            fotoBtn.disabled = false;
+          }
+        } else {
+          fotoBtn.disabled = false;
+          setStatus(dados.erro ? `Erro ao enviar registro: ${dados.erro}` : "Erro ao enviar registro.", "erro");
+        }
+      } catch (e) {
+        console.error(e);
+        fotoBtn.disabled = false;
+        setStatus("Falha no envio.", "erro");
+      }
+    }
+
+    iniciarBtn.addEventListener("click", iniciar);
+    fotoBtn.addEventListener("click", tirarFotoEEnviar);
+  </script>
+
+</body>
+</html>
